@@ -41,3 +41,18 @@ class ErrorResponse(BaseModel):
     """Format error yang dikembalikan aplikasi untuk semua kegagalan."""
 
     error: ErrorDetail
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str
+    password: str
+
+
+class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str
+    password: str
+    role: str = "staff"
