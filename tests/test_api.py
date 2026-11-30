@@ -149,7 +149,11 @@ def test_unexpected_error_hides_details(client, monkeypatch):
 
     monkeypatch.setattr(client.app.state.service, "list_products", boom)
     # raise_server_exceptions=False agar kita menguji respons HTTP yang sebenarnya
-    safe_client = TestClient(client.app, raise_server_exceptions=False)
+    safe_client = TestClient(
+        client.app,
+        raise_server_exceptions=False,
+        headers={"Authorization": client.headers["Authorization"]},
+    )
     res = safe_client.get("/api/products")
     assert res.status_code == 500
     assert res.json()["error"]["message"] == "Terjadi kesalahan pada server."

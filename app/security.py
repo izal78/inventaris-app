@@ -8,11 +8,13 @@ import jwt
 from app.errors import UnauthorizedError
 
 ALGORITHM = "HS256"
+# Jumlah putaran bcrypt. Semakin tinggi semakin aman tetapi lebih lambat. Tes menurunkannya.
+BCRYPT_ROUNDS = 12
 
 
 def hash_password(password: str) -> str:
     """Mengubah password menjadi hash. Password asli tidak pernah disimpan."""
-    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(rounds=BCRYPT_ROUNDS)).decode("utf-8")
 
 
 def verify_password(password: str, password_hash: str) -> bool:
