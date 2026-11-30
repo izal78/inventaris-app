@@ -169,3 +169,23 @@ def test_health_returns_503_when_database_down(client, monkeypatch):
     res = client.get("/api/health")
     assert res.status_code == 503
     assert res.json() == {"status": "error", "database": "unreachable"}
+
+
+# ---------- Dokumentasi error (OpenAPI / Swagger) ----------
+
+def test_openapi_documents_error_responses(client):
+    schema = client.get("/openapi.json").json()
+    create_responses = schema["paths"]["/api/products"]["post"]["responses"]
+    assert {"400", "409", "500"} <= set(create_responses)
+    error_ref = {"$ref": "#/components/schemas/ErrorResponse"}
+    assert create_responses["400"]["content"]["application/json"]["schema"] == error_ref
+    assert "ErrorResponse" in schema["components"]["schemas"]
+
+
+def test_openapi_hides_default_422_schema(client):
+    schema = client.get("/openapi.json").json()
+    assert "HTTPValidationError" not in schema["components"]["schemas"]
+    for path_item in schema["paths"].values():
+        for operation in path_item.values():
+            if isinstance(operation, dict):
+                assert "422" not in operation.get("responses", {})

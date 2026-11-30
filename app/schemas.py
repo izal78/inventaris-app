@@ -29,3 +29,15 @@ class StockChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     change: int
+
+
+class ErrorDetail(BaseModel):
+    type: str
+    message: str
+    status: int
+
+
+class ErrorResponse(BaseModel):
+    """Format error yang dikembalikan aplikasi untuk semua kegagalan."""
+
+    error: ErrorDetail

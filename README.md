@@ -78,7 +78,7 @@ inventaris-app/
 │   └── app.js           # Logika frontend dan pemanggilan API
 ├── tests/
 │   ├── conftest.py
-│   └── test_api.py      # 18 pengujian skenario normal dan gagal
+│   └── test_api.py      # 22 pengujian skenario normal, gagal, dan dokumentasi
 ├── Dockerfile
 ├── .dockerignore
 ├── requirements.txt
