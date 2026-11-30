@@ -1,0 +1,31 @@
+"""Skema data request/response (JSON) untuk API."""
+
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict
+
+
+class ProductCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    sku: str
+    price: int
+    stock: int = 0
+    category: str = "Umum"
+
+
+class ProductUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Optional[str] = None
+    sku: Optional[str] = None
+    price: Optional[int] = None
+    stock: Optional[int] = None
+    category: Optional[str] = None
+
+
+class StockChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    change: int
