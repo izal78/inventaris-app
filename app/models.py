@@ -3,7 +3,10 @@
 from datetime import datetime, timezone
 from typing import Optional
 
+import re
+
 from app.errors import InsufficientStockError, ValidationError
+from app.security import hash_password
 
 
 class Entity:
@@ -168,3 +171,120 @@ class Product(Entity):
         if len(value) > max_length:
             raise ValidationError(f"{label} maksimal {max_length} karakter.")
         return value
+
+
+
+class User(Entity):
+    """Pengguna aplikasi. Password hanya disimpan dalam bentuk hash."""
+
+    ROLES = ("admin", "staff")
+    USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9_]{3,30}$")
+    MIN_PASSWORD_LENGTH = 8
+    MAX_PASSWORD_BYTES = 72  # batas bcrypt
+
+    def __init__(
+        self,
+        username: str,
+        role: str,
+        password_hash: str,
+        entity_id: Optional[int] = None,
+        created_at: Optional[str] = None,
+    ):
+        super().__init__(entity_id, created_at)
+        self._username = ""
+        self._role = ""
+        self.username = username
+        self.role = role
+        if not password_hash:
+            raise ValidationError("Hash password tidak boleh kosong.")
+        self._password_hash = password_hash
+
+    @classmethod
+    def with_password(cls, username: str, password: str, role: str = "staff") -> "User":
+        """Membuat pengguna baru dari password asli, lalu langsung di-hash."""
+        if not isinstance(password, str) or len(password) < cls.MIN_PASSWORD_LENGTH:
+            raise ValidationError(f"Password minimal {cls.MIN_PASSWORD_LENGTH} karakter.")
+        if len(password.encode("utf-8")) > cls.MAX_PASSWORD_BYTES:
+            raise ValidationError("Password terlalu panjang (maksimal 72 byte).")
+        return cls(username=username, role=role, password_hash=hash_password(password))
+
+    @property
+    def username(self) -> str:
+        return self._username
+
+    @username.setter
+    def username(self, value: str) -> None:
+        if not isinstance(value, str) or not self.USERNAME_PATTERN.match(value.strip()):
+            raise ValidationError("Username 3-30 karakter, hanya huruf, angka, dan garis bawah.")
+        self._username = value.strip()
+
+    @property
+    def role(self) -> str:
+        return self._role
+
+    @role.setter
+    def role(self, value: str) -> None:
+        if value not in self.ROLES:
+            raise ValidationError(f"Peran harus salah satu dari: {', '.join(self.ROLES)}.")
+        self._role = value
+
+    @property
+    def password_hash(self) -> str:
+        return self._password_hash
+
+    @property
+    def is_admin(self) -> bool:
+        return self._role == "admin"
+
+    def to_dict(self) -> dict:
+        # password_hash sengaja tidak pernah ikut ke respons.
+        data = super().to_dict()
+        data.update({"username": self._username, "role": self._role})
+        return data
+
+
+class StockMovement(Entity):
+    """Catatan audit: siapa mengubah stok, berapa, dan berapa sisanya."""
+
+    def __init__(
+        self,
+        product_id: int,
+        username: str,
+        change: int,
+        stock_after: int,
+        entity_id: Optional[int] = None,
+        created_at: Optional[str] = None,
+    ):
+        super().__init__(entity_id, created_at)
+        self._product_id = product_id
+        self._username = username
+        self._change = change
+        self._stock_after = stock_after
+
+    @property
+    def product_id(self) -> int:
+        return self._product_id
+
+    @property
+    def username(self) -> str:
+        return self._username
+
+    @property
+    def change(self) -> int:
+        return self._change
+
+    @property
+    def stock_after(self) -> int:
+        return self._stock_after
+
+    def to_dict(self) -> dict:
+        data = super().to_dict()
+        data.update(
+            {
+                "product_id": self._product_id,
+                "username": self._username,
+                "change": self._change,
+                "stock_after": self._stock_after,
+            }
+        )
+        return data

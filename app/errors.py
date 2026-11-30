@@ -38,3 +38,17 @@ class InsufficientStockError(AppError):
 
     status_code = 409
     error_type = "insufficient_stock"
+
+
+class UnauthorizedError(AppError):
+    """Belum login atau token tidak valid."""
+
+    status_code = 401
+    error_type = "unauthorized"
+
+
+class ForbiddenError(AppError):
+    """Sudah login, tetapi peran tidak punya izin untuk tindakan ini."""
+
+    status_code = 403
+    error_type = "forbidden"
