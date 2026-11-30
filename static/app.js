@@ -1,13 +1,22 @@
-/* Antarmuka Sistem Inventaris. Berkomunikasi dengan API lewat fetch dan menangani error. */
+/* Antarmuka Sistem Inventaris: login, peran admin dan staf, dan pemanggilan API dengan penanganan error. */
 "use strict";
 
-const state = { products: [], categories: [], editingId: null, stockProductId: null };
+const TOKEN_KEY = "inv_token";
+const ROLE_LABELS = { admin: "Admin", staff: "Staf" };
+
+const state = {
+  user: null,
+  products: [],
+  categories: [],
+  editingId: null,
+  stockProductId: null,
+};
 
 const $ = (sel) => document.querySelector(sel);
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const number = new Intl.NumberFormat("id-ID");
 
-// ---------- Utilitas ----------
+// ---------- Token dan API ----------
 
 class ApiError extends Error {
   constructor(message, status) {
@@ -16,13 +25,20 @@ class ApiError extends Error {
   }
 }
 
+const getToken = () => localStorage.getItem(TOKEN_KEY);
+const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
+const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+const isAdmin = () => state.user?.role === "admin";
+
 async function api(path, options = {}) {
+  const headers = { Accept: "application/json" };
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
   let response;
   try {
-    response = await fetch(path, {
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      ...options,
-    });
+    response = await fetch(path, { ...options, headers });
   } catch (networkError) {
     throw new ApiError("Tidak dapat terhubung ke server. Periksa koneksi Anda.", 0);
   }
@@ -38,10 +54,23 @@ async function api(path, options = {}) {
 
   if (!response.ok) {
     const message = body?.error?.message || "Terjadi kesalahan. Coba lagi.";
+    // Token kedaluwarsa atau tidak valid: kembali ke layar login (kecuali saat mencoba login).
+    if (response.status === 401 && !path.startsWith("/api/auth/login")) {
+      sessionEnded(message);
+    }
     throw new ApiError(message, response.status);
   }
   return body;
 }
+
+function sessionEnded(message) {
+  if (!getToken()) return;
+  clearToken();
+  state.user = null;
+  showLogin(message);
+}
+
+// ---------- Utilitas tampilan ----------
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -67,7 +96,63 @@ function hideAlert(el) {
   el.textContent = "";
 }
 
-// ---------- Render ----------
+// ---------- Layar login dan sesi ----------
+
+function showLogin(message = "") {
+  $("#app-view").hidden = true;
+  $("#login-view").hidden = false;
+  const alertEl = $("#login-error");
+  if (message) showAlert(alertEl, message);
+  else hideAlert(alertEl);
+  $("#form-login").password.value = "";
+}
+
+function showApp() {
+  $("#login-view").hidden = true;
+  $("#app-view").hidden = false;
+  $("#user-chip").textContent = `${state.user.username} · ${ROLE_LABELS[state.user.role] || state.user.role}`;
+  // Tombol tulis hanya tampil untuk admin.
+  document.querySelectorAll("[data-admin-only]").forEach((el) => {
+    el.hidden = !isAdmin();
+  });
+}
+
+$("#form-login").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const alertEl = $("#login-error");
+  hideAlert(alertEl);
+
+  const username = form.username.value.trim();
+  const password = form.password.value;
+  if (!username || !password) return showAlert(alertEl, "Username dan password wajib diisi.");
+
+  const button = $("#btn-login");
+  button.disabled = true;
+  try {
+    const body = await api("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    });
+    setToken(body.access_token);
+    state.user = body.user;
+    showApp();
+    await refreshAll();
+  } catch (error) {
+    showAlert(alertEl, error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#btn-logout").addEventListener("click", () => {
+  clearToken();
+  state.user = null;
+  state.products = [];
+  showLogin("Anda sudah keluar.");
+});
+
+// ---------- Render data ----------
 
 async function loadSummary() {
   const s = await api("/api/summary");
@@ -102,6 +187,7 @@ async function loadProducts() {
 
 function renderTable() {
   $("#loading").hidden = true;
+  const admin = isAdmin();
   const rows = state.products.map((p) => `
     <tr>
       <td><span class="sku">${escapeHtml(p.sku)}</span></td>
@@ -114,8 +200,11 @@ function renderTable() {
         : '<span class="badge badge-ok">Tersedia</span>'}</td>
       <td class="actions">
         <button class="btn btn-ghost btn-sm" data-action="stock" data-id="${p.id}" type="button">Stok</button>
-        <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${p.id}" type="button">Ubah</button>
-        <button class="btn btn-ghost btn-sm btn-danger-ghost" data-action="delete" data-id="${p.id}" type="button">Hapus</button>
+        ${admin ? `
+          <button class="btn btn-ghost btn-sm" data-action="history" data-id="${p.id}" type="button">Riwayat</button>
+          <button class="btn btn-ghost btn-sm" data-action="edit" data-id="${p.id}" type="button">Ubah</button>
+          <button class="btn btn-ghost btn-sm btn-danger-ghost" data-action="delete" data-id="${p.id}" type="button">Hapus</button>
+        ` : ""}
       </td>
     </tr>`).join("");
   $("#product-rows").innerHTML = rows;
@@ -127,13 +216,14 @@ async function refreshAll() {
     await Promise.all([loadSummary(), loadCategories(), loadProducts()]);
   } catch (error) {
     $("#loading").hidden = true;
-    toast(error.message, "error");
+    if (error.status !== 401) toast(error.message, "error");
   }
 }
 
-// ---------- Dialog produk ----------
+// ---------- Dialog produk (admin) ----------
 
 function openProductDialog(product = null) {
+  if (!isAdmin()) return toast("Hanya admin yang dapat mengubah data produk.", "error");
   const form = $("#form-product");
   form.reset();
   hideAlert($("#form-error"));
@@ -145,7 +235,7 @@ function openProductDialog(product = null) {
     form.category.value = product.category;
     form.price.value = product.price;
     form.stock.value = product.stock;
-    form.stock.disabled = true; // stok diubah lewat dialog Stok
+    form.stock.disabled = true;
     form.stock.title = "Ubah stok lewat tombol Stok";
   } else {
     form.stock.disabled = false;
@@ -203,7 +293,7 @@ $("#form-product").addEventListener("submit", async (event) => {
   }
 });
 
-// ---------- Dialog stok ----------
+// ---------- Dialog stok (semua peran) ----------
 
 function openStockDialog(product) {
   state.stockProductId = product.id;
@@ -239,6 +329,33 @@ $("#form-stock").addEventListener("submit", async (event) => {
   }
 });
 
+// ---------- Dialog riwayat stok (admin) ----------
+
+async function openHistoryDialog(product) {
+  $("#history-product-name").textContent = `${product.name} (${product.sku})`;
+  const rowsEl = $("#history-rows");
+  rowsEl.innerHTML = "";
+  $("#history-empty").hidden = true;
+  $("#dialog-history").showModal();
+  try {
+    const body = await api(`/api/products/${product.id}/movements`);
+    if (body.data.length === 0) {
+      $("#history-empty").hidden = false;
+      return;
+    }
+    rowsEl.innerHTML = body.data.map((m) => `
+      <tr>
+        <td>${escapeHtml(new Date(m.created_at).toLocaleString("id-ID"))}</td>
+        <td>${escapeHtml(m.username)}</td>
+        <td class="num ${m.change > 0 ? "delta-in" : "delta-out"}">${m.change > 0 ? "+" : ""}${number.format(m.change)}</td>
+        <td class="num">${number.format(m.stock_after)}</td>
+      </tr>`).join("");
+  } catch (error) {
+    $("#dialog-history").close();
+    toast(error.message, "error");
+  }
+}
+
 // ---------- Aksi tabel ----------
 
 $("#product-rows").addEventListener("click", async (event) => {
@@ -248,8 +365,9 @@ $("#product-rows").addEventListener("click", async (event) => {
   const product = state.products.find((p) => p.id === id);
   if (!product) return;
 
-  if (button.dataset.action === "edit") return openProductDialog(product);
   if (button.dataset.action === "stock") return openStockDialog(product);
+  if (button.dataset.action === "history") return openHistoryDialog(product);
+  if (button.dataset.action === "edit") return openProductDialog(product);
 
   if (button.dataset.action === "delete") {
     if (!confirm(`Hapus produk "${product.name}"? Tindakan ini tidak dapat dibatalkan.`)) return;
@@ -263,7 +381,7 @@ $("#product-rows").addEventListener("click", async (event) => {
   }
 });
 
-// ---------- Dialog: tutup dan kontrol umum ----------
+// ---------- Kontrol umum ----------
 
 document.querySelectorAll("[data-close]").forEach((btn) => {
   btn.addEventListener("click", () => btn.closest("dialog").close());
@@ -281,4 +399,19 @@ $("#filter-category").addEventListener("change", () => {
   loadProducts().catch((e) => toast(e.message, "error"));
 });
 
-refreshAll();
+// ---------- Mulai ----------
+
+async function start() {
+  if (!getToken()) return showLogin();
+  try {
+    state.user = await api("/api/auth/me");
+    showApp();
+    await refreshAll();
+  } catch (error) {
+    if (error.status === 401) return; // sessionEnded sudah menampilkan layar login
+    clearToken();
+    showLogin(error.message);
+  }
+}
+
+start();
