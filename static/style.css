@@ -232,3 +232,8 @@ td.actions .btn + .btn { margin-left: 6px; }
 .toast.error { background: var(--danger); }
 .toast.success { background: var(--success); }
 @keyframes slide-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (max-width: 560px) {
+  .toast-stack { left: 16px; right: 16px; bottom: 16px; }
+  .toast { max-width: none; }
+}
