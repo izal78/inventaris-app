@@ -8,14 +8,15 @@ Aplikasi web sederhana untuk mengelola data produk dan stok. Dibangun dengan
 
 | | |
 |---|---|
-| Nama | *(isi nama lengkap)* |
-| NIM | *(isi NIM)* |
-| Kelas | *(isi kelas)* |
+| Nama | Aprizal |
+| NPM | 2371020057 |
+| Kelas | 7C |
+| klompok kompre | 4 |
 
 ## Tautan
 
-- **Repositori GitHub:** *(isi tautan repositori)*
-- **Video Tutorial (Google Drive):** *(isi tautan video)*
+- **Repositori GitHub:** *([isi tautan repositori](https://github.com/izal78/inventaris-app))*
+- **Video Tutorial (Google Drive):** *((https://drive.google.com/drive/folders/1AuTA0VsZhJ48d5mcDInHfUPlc4PlNe80?usp=sharing))*
 
 ## Fitur
 
