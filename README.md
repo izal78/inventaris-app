@@ -15,7 +15,7 @@ Aplikasi web sederhana untuk mengelola data produk dan stok. Dibangun dengan
 
 ## Tautan
 
-- **Repositori GitHub:** *([isi tautan repositori](https://github.com/izal78/inventaris-app))*
+- **Repositori GitHub:** *((https://github.com/izal78/inventaris-app))*
 - **Video Tutorial (Google Drive):** *((https://drive.google.com/drive/folders/1AuTA0VsZhJ48d5mcDInHfUPlc4PlNe80?usp=sharing))*
 
 ## Fitur
