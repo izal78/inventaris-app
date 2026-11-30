@@ -33,6 +33,9 @@ class ProductRepository(ABC):
     @abstractmethod
     def categories(self) -> List[str]: ...
 
+    @abstractmethod
+    def ping(self) -> bool: ...
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS products (
@@ -154,3 +157,12 @@ class SQLiteProductRepository(ProductRepository):
                 "SELECT DISTINCT category FROM products ORDER BY category COLLATE NOCASE"
             ).fetchall()
         return [row["category"] for row in rows]
+
+    def ping(self) -> bool:
+        """Mengembalikan True jika database bisa diakses dan dibaca."""
+        try:
+            with self._connect() as conn:
+                conn.execute("SELECT 1").fetchone()
+            return True
+        except sqlite3.Error:
+            return False

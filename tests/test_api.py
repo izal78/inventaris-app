@@ -154,3 +154,18 @@ def test_unexpected_error_hides_details(client, monkeypatch):
     assert res.status_code == 500
     assert res.json()["error"]["message"] == "Terjadi kesalahan pada server."
     assert "rahasia" not in res.text
+
+
+# ---------- Health check ----------
+
+def test_health_reports_database_ok(client):
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok", "database": "ok"}
+
+
+def test_health_returns_503_when_database_down(client, monkeypatch):
+    monkeypatch.setattr(client.app.state.service, "check_database", lambda: False)
+    res = client.get("/api/health")
+    assert res.status_code == 503
+    assert res.json() == {"status": "error", "database": "unreachable"}

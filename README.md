@@ -130,7 +130,7 @@ Semua respons berbentuk JSON. Endpoint berada di bawah prefix `/api`.
 
 | Method | Endpoint | Keterangan | Status sukses |
 |---|---|---|---|
-| GET | `/api/health` | Cek kesehatan server | 200 |
+| GET | `/api/health` | Cek server dan koneksi database (503 jika database bermasalah) | 200 / 503 |
 | GET | `/api/summary` | Ringkasan inventaris | 200 |
 | GET | `/api/categories` | Daftar kategori | 200 |
 | GET | `/api/products?search=&category=` | Daftar produk (dapat difilter) | 200 |

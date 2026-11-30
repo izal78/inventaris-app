@@ -69,6 +69,9 @@ class InventoryService:
     def categories(self) -> List[str]:
         return self._repo.categories()
 
+    def check_database(self) -> bool:
+        return self._repo.ping()
+
     # ---------- Ringkasan ----------
 
     def summary(self) -> Dict[str, int]:

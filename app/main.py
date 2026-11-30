@@ -6,7 +6,7 @@ from typing import Optional
 from pathlib import Path
 
 from fastapi import FastAPI, Query, status
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.config import Settings, get_settings
@@ -44,7 +44,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     @app.get("/api/health", tags=["Sistem"])
     def health():
-        return {"status": "ok"}
+        database_ok = service.check_database()
+        if not database_ok:
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={"status": "error", "database": "unreachable"},
+            )
+        return {"status": "ok", "database": "ok"}
 
     @app.get("/api/summary", tags=["Ringkasan"])
     def summary():
